@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Snake</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(180deg, #1e3c72, #2a5298);
+  color: white;
+  text-align: center;
+  overflow: hidden;
+}
+
+h1 { margin: 15px 0 5px; }
+.subtitle { opacity: 0.8; }
+
+.panel {
+  background: rgba(0,0,0,0.25);
+  border-radius: 15px;
+  padding: 10px;
+  margin: 10px;
+  display: flex;
+  justify-content: space-around;
+}
+
+.panel span {
+  font-size: 26px;
+  color: gold;
+}
+
+canvas {
+  background: black;
+  border-radius: 15px;
+  margin: 10px auto;
+  display: block;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin: 10px 0;
+}
+
+button {
+  border: none;
+  border-radius: 30px;
+  padding: 12px 26px;
+  font-size: 18px;
+  color: white;
+}
+
+.start { background: #4CAF50; }
+.pause { background: #FF9800; }
+.reset { background: #F44336; }
+
+.controls {
+  margin: 15px auto 25px;
+  width: 220px;
+}
+
+.ctrl-row {
+  display: flex;
+  justify-content: center;
+}
+
+.ctrl-btn {
+  width: 60px;
+  height: 60px;
+  margin: 5px;
+  border-radius: 15px;
+  background: rgba(255,255,255,0.2);
+  font-size: 28px;
+  line-height: 60px;
+  user-select: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🐍 Snake</h1>
+<div class="subtitle">Swipe or tap to control</div>
+
+<div class="panel">
+  <div>SCORE<br><span id="score">0</span></div>
+  <div>HIGH<br><span id="high">0</span></div>
+  <div>LENGTH<br><span id="length">3</span></div>
+</div>
+
+<canvas id="game" width="300" height="300"></canvas>
+
+<div class="buttons">
+  <button class="start" ontouchstart="startGame()">START</button>
+  <button class="pause" ontouchstart="pauseGame()">PAUSE</button>
+  <button class="reset" ontouchstart="resetGame()">RESET</button>
+</div>
+
+<div class="controls">
+  <div class="ctrl-row">
+    <div class="ctrl-btn" ontouchstart="changeDir(0,-1)">↑</div>
+  </div>
+  <div class="ctrl-row">
+    <div class="ctrl-btn" ontouchstart="changeDir(-1,0)">←</div>
+    <div class="ctrl-btn" ontouchstart="changeDir(1,0)">→</div>
+  </div>
+  <div class="ctrl-row">
+    <div class="ctrl-btn" ontouchstart="changeDir(0,1)">↓</div>
+  </div>
+</div>
+
+<script>
+/* 防止手机浏览器抢事件 */
+document.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const grid = 15;
+
+let snake, food, dx, dy;
+let score = 0;
+let running = false;
+let timer = null;
+
+let highScore = localStorage.getItem("snakeHigh") || 0;
+document.getElementById("high").textContent = highScore;
+
+function init() {
+  snake = [
+    {x:7,y:7},
+    {x:6,y:7},
+    {x:5,y:7}
+  ];
+  dx = 1; dy = 0;
+  score = 0;
+  food = newFood();
+  updateUI();
+  draw();
+}
+
+function newFood() {
+  return {
+    x: Math.floor(Math.random() * (canvas.width / grid)),
+    y: Math.floor(Math.random() * (canvas.height / grid))
+  };
+}
+
+function startGame() {
+  if (running) return;
+  running = true;
+  timer = setInterval(loop, 150);
+}
+
+function pauseGame() {
+  running = false;
+  clearInterval(timer);
+}
+
+function resetGame() {
+  pauseGame();
+  init();
+}
+
+function changeDir(x,y) {
+  if (dx === -x && dy === -y) return;
+  dx = x;
+  dy = y;
+}
+
+function loop() {
+  const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+  if (
+    head.x < 0 || head.y < 0 ||
+    head.x >= canvas.width / grid ||
+    head.y >= canvas.height / grid ||
+    snake.some(s => s.x === head.x && s.y === head.y)
+  ) {
+    pauseGame();
+    return;
+  }
+
+  snake.unshift(head);
+
+  if (head.x === food.x && head.y === food.y) {
+    score++;
+    food = newFood();
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem("snakeHigh", highScore);
+    }
+  } else {
+    snake.pop();
+  }
+
+  updateUI();
+  draw();
+}
+
+function updateUI() {
+  scoreEl.textContent = score;
+  lengthEl.textContent = snake.length;
+  highEl.textContent = highScore;
+}
+
+const scoreEl = document.getElementById("score");
+const lengthEl = document.getElementById("length");
+const highEl = document.getElementById("high");
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle = "red";
+  ctx.fillRect(food.x*grid, food.y*grid, grid, grid);
+
+  ctx.fillStyle = "lime";
+  snake.forEach(s =>
+    ctx.fillRect(s.x*grid, s.y*grid, grid-1, grid-1)
+  );
+}
+
+/* ===== 滑动控制 ===== */
+let startX = 0, startY = 0;
+
+document.addEventListener("touchstart", e => {
+  startX = e.touches[0].clientX;
+  startY = e.touches[0].clientY;
+}, { passive: false });
+
+document.addEventListener("touchend", e => {
+  const dxS = e.changedTouches[0].clientX - startX;
+  const dyS = e.changedTouches[0].clientY - startY;
+
+  if (Math.abs(dxS) > Math.abs(dyS)) {
+    if (dxS > 30) changeDir(1,0);
+    else if (dxS < -30) changeDir(-1,0);
+  } else {
+    if (dyS > 30) changeDir(0,1);
+    else if (dyS < -30) changeDir(0,-1);
+  }
+}, { passive: false });
+
+init();
+</script>
+
+</body>
+</html>
